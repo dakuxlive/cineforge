@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0f14">
+<meta name="description" content="Upload a picture, write a prompt, get a realistic clip. Free, no login.">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" type="image/png" href="/static/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<title>CineForge – AI Video Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0f14; color: #e8e6df; font-family: Georgia, 'Times New Roman', serif; }
+  header { padding: 22px 28px; background: linear-gradient(180deg,#1a1d26,#0d0f14); border-bottom: 1px solid #2a2e3a; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: 1px; }
+  header p { margin: 6px 0 0; color: #9aa0ae; font-size: 14px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  .card { background: #15181f; border: 1px solid #2a2e3a; border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  h2 { margin: 0 0 12px; font-size: 19px; }
+  label { display: block; font-size: 13px; color: #9aa0ae; margin: 10px 0 4px; }
+  input[type=text], textarea, select { width: 100%; background: #0d0f14; border: 1px solid #333845; color: #e8e6df; border-radius: 6px; padding: 9px 10px; font-size: 14px; font-family: inherit; }
+  textarea { min-height: 64px; resize: vertical; }
+  .drop { border: 2px dashed #4a5064; border-radius: 10px; padding: 26px 16px; text-align: center; color: #9aa0ae; cursor: pointer; }
+  .drop:hover, .drop.over { border-color: #d8b25c; color: #d8b25c; }
+  .drop b { color: #e8e6df; font-size: 16px; }
+  .preview { margin-top: 12px; text-align: center; }
+  .preview img, .preview video { max-width: 100%; max-height: 320px; border-radius: 8px; background: #000; }
+  button { background: #d8b25c; color: #141414; border: 0; border-radius: 6px; padding: 12px 22px; font-size: 16px; cursor: pointer; font-weight: bold; }
+  button.ghost { background: transparent; color: #d8b25c; border: 1px solid #d8b25c; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .quota { font-size: 14px; line-height: 1.5; }
+  .quota b { color: #d8b25c; }
+  .warn { color: #e0a33e; }
+  .bar { height: 8px; background: #22262f; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+  .bar > div { height: 100%; background: #d8b25c; }
+  video.result { width: 100%; max-width: 640px; border-radius: 8px; background: #000; margin-top: 10px; }
+  .small { font-size: 13px; color: #9aa0ae; }
+  .honest { font-size: 13px; color: #c9a86a; border-left: 3px solid #d8b25c; padding: 8px 12px; margin-top: 12px; background: #171208; }
+  .log { font-size: 13px; line-height: 1.7; color: #c9cdd6; }
+  .log div { margin-top: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CINEFORGE</h1>
+  <p>Upload a picture, write a prompt, get a clip. Free, no login, no credits.</p>
+  <p>Works like Google Flow: your picture is the <b>first frame</b> of the clip, your prompt directs what happens in it.</p>
+</header>
+<div class="wrap">
+
+  <div class="card quota" id="quota">Loading engine status&hellip;</div>
+
+  <!-- THE MAKER: picture/clip + prompt, front and centre. No library,
+       no pre-loaded films, no scenes list. -->
+  <div class="card">
+    <h2>Make a clip</h2>
+    <label>1 &mdash; Your picture, or a short clip (its first frame is used as the picture)</label>
+    <div class="drop" id="dropZone">
+      <b>Tap to upload a picture or a short clip</b><br>
+      JPG, PNG, WebP picture &mdash; or an MP4 / WebM clip (we take its first frame)<br>
+      <span class="small">Your picture never leaves your phone except to make this clip. No account, no login.</span>
+    </div>
+    <input type="file" id="refFile" accept="image/*,video/*" style="display:none">
+    <div class="preview" id="preview"></div>
+    <label>2 &mdash; Your prompt (what happens in the clip)</label>
+    <textarea id="prompt" placeholder="e.g. A white lion in a white suit walks into a golden auction hall, turns his face to the camera and looks at a diamond watch on a pedestal"></textarea>
+    <div class="small">Describe visible movement (who moves, how). Do not write spoken words in quotes and do not say a character shouts or speaks &mdash; the free engine gives ambient sound, not lip-synced dialogue, and quoted speech comes out as burned-in text on screen.</div>
+    <label>3 &mdash; Clip length</label>
+    <select id="length">
+      <option value="3">3 seconds &mdash; one shot</option>
+      <option value="6">6 seconds</option>
+      <option value="9">9 seconds</option>
+      <option value="15" selected>15 seconds &mdash; a full little scene</option>
+    </select>
+    <div class="small">Longer clips are made in 3-second beats, each one continuing from the last frame of the previous beat, then joined into one video. A longer clip uses more of your free share.</div>
+    <div class="row" style="margin-top:14px">
+      <button id="makeClipBtn">Make my clip</button>
+      <button class="ghost" id="clearBtn">Clear</button>
+    </div>
+    <div id="formErr" class="warn" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card" id="progressCard" style="display:none">
+    <h2>Your clip</h2>
+    <div class="bar"><div id="clipBar" style="width:0%"></div></div>
+    <div class="log" id="clipLog"></div>
+    <div id="clipResult" style="display:none">
+      <video class="result" id="resultVideo" controls playsinline></video>
+      <div class="row" style="margin-top:10px">
+        <a id="downloadLink" href="#" download><button>Download clip</button></a>
+      </div>
+      <div class="small" id="resultMeta" style="margin-top:6px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How it works &mdash; and the honest bits</h2>
+    <div class="honest">
+      <b>Realism rules (built in, not optional):</b> every clip is photorealistic live-action cinema &mdash;
+      characters visibly moving, walking, turning in the same shot; the main character's face clearly visible
+      to the camera, never filmed from behind; human-like eye-level camera that follows the action; no still
+      images, no slideshow, no text on screen.
+      <br><b>Honest audio note:</b> the free engine gives synced ambient sound (wind, rain, footsteps).
+      It does <u>not</u> reliably speak dialogue with lip-sync.
+      <br><b>Honest quota note:</b> generation uses <u>your own</u> free share (no login).
+      Measured 2026-12-06: one 3-second beat costs 36 GPU-seconds, and about <b>10 beats were admitted from one network in one day</b> before the pool stopped admitting new jobs.
+      The pool refills on Hugging Face's own rolling schedule &mdash; the app keeps your finished beats and resumes the rest later.
+      The app as a whole has no shared cap any more, but one person is still capped by Hugging Face unless they log in with a free account.
+      <br><b>Your picture:</b> it is the first frame of the clip. If you upload a short clip instead, its first frame is used as the picture.
+    </div>
+  </div>
+
+  <div id="clip-test-result" style="display:none"></div>
+  <div id="autotest-result" style="display:none"></div>
+
+  <p class="small" style="text-align:center; margin-top: 30px;">
+    CineForge &mdash; AI Video Studio &middot; Every video is AI-generated &middot;
+    <a href="/privacy" style="color:#d8b25c;">Privacy Policy</a>
+  </p>
+</div>
+
+<script type="importmap">
+{ "imports": { "@gradio/client": "/static/vendor/gradio-client.min.js" } }
+</script>
+<script type="module" src="/static/app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () =>
+      navigator.serviceWorker.register('/sw.js'));
+  }
+</script>
+</body>
+</html>

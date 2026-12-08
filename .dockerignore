@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+jobs/
+test-output/
+server.log
+.git/

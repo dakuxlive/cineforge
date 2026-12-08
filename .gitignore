@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+jobs/
+test-output/
+server.log
+.git/
+twa/android-sdk/
+twa/node_modules/
+twa/app/build/
+twa/app/.gradle/
+*.log

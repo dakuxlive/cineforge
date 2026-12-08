@@ -1,0 +1,35 @@
+{
+  "background_color": "#0d0f14",
+  "description": "Upload a picture, write a prompt, get a realistic clip. Free, no login.",
+  "display": "standalone",
+  "icons": [
+    {
+      "sizes": "192x192",
+      "src": "/static/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "sizes": "512x512",
+      "src": "/static/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "192x192",
+      "src": "/static/icons/icon-maskable-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/static/icons/icon-maskable-512.png",
+      "type": "image/png"
+    }
+  ],
+  "name": "CineForge \u2013 AI Video Studio",
+  "orientation": "portrait",
+  "scope": "https://cineforge.onrender.com/",
+  "short_name": "CineForge",
+  "start_url": "https://cineforge.onrender.com/",
+  "theme_color": "#0d0f14"
+}
