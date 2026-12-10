@@ -1,4 +1,13 @@
-fastapi>=0.165
-uvicorn>=0.55
-pydantic>=2.0
-python-multipart>=0.0.18
+# ReelForge v3 — merged dependencies (backend + video engine).
+# Backend deps (FastAPI server) + gradio_client for the video engine.
+# Pinned to the exact versions installed in cineforge-v3/venv
+# (verified 2026-12-11). NOTE: an earlier engine-only write of this file
+# listed gradio_client alone and dropped the backend deps — this merged
+# file restores them. Do not overwrite with one side only.
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+python-multipart==0.0.34
+# Video engine (app/engine.py): calls the LTX-2.5 Space via gradio_client.
+# Pinned to the version tested on this VM (2.7.2, 2026-12-09).
+gradio_client==2.7.2

@@ -148,16 +148,11 @@ SHA-256 `80:56:2C:DB:…:FD:FE` as the release keystore; package
 `com.dakuxlive.cineforge`, versionCode 1, versionName 1.0.0,
 targetSdk 36, minSdk 24.
 
-### Still the same caveat — read before handing Hassan the APK
+### ~~Still the same caveat~~ — SUPERSEDED 2026-12-08 (see RAILWAY REBUILD below)
 
-The APK still points at `https://cineforge.onrender.com`, which is
-**not live yet**. Hassan can install it and will see the CineForge
-icon/launcher, but opening it shows a connection error until the
-website is deployed — and the corrected home screen only appears once
-the site is live. The website deploy (Render + UptimeRobot per
-PUBLISHING-PLAN.md) is still the remaining step, and it is NOT done
-here (no accounts created). The same APK starts working the moment the
-site goes live — no reinstall needed.
+The APK used to point at `https://cineforge.onrender.com`, which was
+**not live**. That is fixed: the site is live on Railway and the APK was
+rebuilt for the Railway URL. The note below is kept for history only.
 
 ## Website deploy — still needed (not done here)
 
@@ -165,15 +160,24 @@ Per `~/workspace/video-tools/our-studio/PUBLISHING-PLAN.md` (Render free tier + 
 1. Create the Render account on Hassan's DAKUxLIVE Gmail (Hassan's step — no accounts were created in this task).
 2. Deploy the Docker web service from `our-studio-v2/` (Dockerfile, `0.0.0.0:$PORT`, `/health`). Get the real public URL (e.g. `https://cineforge-xxxx.onrender.com`).
 3. Set up the UptimeRobot free pinger on `/health` so the free Render service stays awake.
-4. **Replace the placeholder URL `https://cineforge.onrender.com`** in exactly these places, then rebuild the AAB with `./build.sh` (the AAB/AAB built now point at the placeholder):
+4. **DONE 2026-12-08 via the Railway rebuild (see below)** — the
+   placeholder URL `https://cineforge.onrender.com` was replaced with
+   the live Railway URL in exactly these places, then the APK/AAB were
+   rebuilt (Gradle build + manual signing, because Bubblewrap hangs on
+   interactive prompts with no TTY):
    - `static/manifest.json` — `start_url` and `scope`
    - `twa/app/twa-manifest.json` — `host`, `startUrl`, `fullScopeUrl`, `webManifestUrl`, `iconUrl`, `maskableIconUrl` (icon URLs currently point at the local test server `http://127.0.0.1:8124/...` — they are only used at build time to bundle the icons; switch them to the live domain before the final rebuild)
    - `static/assetlinks.json` is served from the live domain automatically (`/.well-known/assetlinks.json`) — no edit needed, just confirm it returns 200 on the live site.
 5. After deploy, verify on the live site: `/health`, `/manifest.json`, `/privacy`, `/.well-known/assetlinks.json` all return 200.
 
-## ⚠️ Important caveat — read before handing Hassan the APK
+## ⚠️ Important caveat — SUPERSEDED 2026-12-08 (see RAILWAY REBUILD below)
 
-**The APK points at `https://cineforge.onrender.com`, which is not live yet.** Hassan can install it now and will see the CineForge icon and launcher, but opening it will show a connection error until the website is deployed (step above). The same APK will start working the moment the site goes live — no reinstall needed. Likewise, full-screen TWA mode (no Chrome URL bar) only activates after the site is live and `assetlinks.json` verifies; until then Chrome opens it as a Custom Tab with the URL bar visible. The app itself is complete and correct — the website deploy is the remaining step before Hassan can actually use it on his phone.
+**The old APK pointed at `https://cineforge.onrender.com`, which was not
+live.** The rebuilt APK points at the live Railway URL and opens the
+real site. Full-screen TWA mode (no Chrome URL bar) still needs the
+live site to serve the updated `manifest.json` + verified
+`assetlinks.json` — the updated manifest is local-only until it is
+uploaded to GitHub and Railway redeploys (see RAILWAY REBUILD).
 
 ## Things only Hassan can provide
 
@@ -208,3 +212,90 @@ Hassan insists the site must promise **"UNLIMITED videos per day"** with no coun
 - Rebuild script: `~/workspace/video-tools/our-studio-v2/twa/build.sh` · Proxy relay: `~/workspace/video-tools/our-studio-v2/twa/proxy-relay.py`
 - Android SDK: `~/workspace/video-tools/our-studio-v2/twa/android-sdk/` · Bubblewrap CLI: `~/workspace/video-tools/our-studio-v2/twa/node_modules/@bubblewrap/cli`
 - Build logs: `~/workspace/video-tools/our-studio-v2/twa/build-attempt7.log` … `build-attempt11.log` (attempt 11 = success), `build-script-test.log`
+
+## RAILWAY REBUILD — APK for the live Railway URL (2026-12-08, Hassan waiting)
+
+Render blocked the deploy (2026-12-08 12:36 PKT: "Add a card to create web
+services" — no card added, no service created). The site went live on
+Railway instead: https://cineforge-production-24e57e1a.up.railway.app/
+(`/health` → `{"status":"ok"}`, verified). The old APK pointed at
+`https://cineforge.onrender.com` (not live), so the APK/AAB were rebuilt
+for the Railway URL. Same package `com.dakuxlive.cineforge`, same version
+name 1.0.0, same release keystore/certificate.
+
+| File | Size | MD5 | Use |
+|---|---|---|---|
+| `twa/dist/CineForge-1.0.0.aab` | 1,215,118 bytes | `021f1490daa1fba3f6ea6437415d9a66` | **Play Store upload** |
+| `twa/dist/CineForge-1.0.0.apk` | 1,144,541 bytes | `47066773eec24ccf160518bb5524a191` | **Hassan's phone test (sideload)** |
+
+Verification (2026-12-08): apksigner verify — Verifies, v2+v3 schemes,
+1 signer, cert SHA-256 `80:56:2C:DB:…:FD:FE` (matches the release
+keystore). `aapt2 dump badging`: package `com.dakuxlive.cineforge`,
+versionCode **2**, versionName 1.0.0, targetSdk 36, minSdk 24, label
+"CineForge – AI Video Studio". Signed APK's `resources.arsc` contains
+only the Railway host/launch URL/web-manifest URL/asset-links site —
+zero `onrender.com` strings. AAB signed with jarsigner (same cert
+`CN=CineForge, OU=Our Studio, O=DAKUxLIVE, C=PK`).
+
+Files changed for the Railway URL (upload these to GitHub so the live
+site + future builds match the APK):
+- `static/manifest.json` — `scope` + `start_url` →
+  `https://cineforge-production-24e57e1a.up.railway.app/`
+- `twa/app/twa-manifest.json` — `host`, `fullScopeUrl`, `webManifestUrl`,
+  `iconUrl`, `maskableIconUrl` → Railway domain; `appVersionCode` 1 → 2
+- `twa/app/app/src/main/res/values/strings.xml` — asset-links `site` →
+  Railway URL (Digital Asset Links, needed for full-screen TWA mode)
+- `twa/app/app/build.gradle` — generated `hostName`/`webManifestUrl`/
+  `fullScopeUrl` → Railway; `versionCode` 1 → 2 (applied by Bubblewrap
+  update; see below)
+- `twa/app/manifest-checksum.txt` — re-synced to the current manifest
+  SHA-1 (no trailing newline)
+- `twa/build.sh` — `JAVA_HOME` now `$HOME/workspace/jdk17` (see below)
+
+**versionCode 2, not 1:** Bubblewrap's update step bumped it when the
+manifest changed. That is the correct behaviour for an update — an APK
+with versionCode 1 would not install over the Dec 7 APK (versionCode 1)
+on Hassan's phone; versionCode 2 installs cleanly over it. Version name
+is still 1.0.0. First Play upload has not happened yet, so 2 as the
+first Play versionCode is fine.
+
+**Build problems hit during this rebuild (all fixed, for next time):**
+1. The system JDK was gone (`/usr/lib/jvm/` did not exist — VM restart
+   wiped it). Installed Temurin 17.0.21.1 into `~/workspace/jdk17`
+   (193 MB tarball kept at `~/workspace/jdk17.tar.gz`) and pointed
+   `build.sh` at it, so the build survives restarts.
+2. `bubblewrap build` and `bubblewrap update` are INTERACTIVE: build
+   asks "There are changes in twa-manifest.json. Would you like to apply
+   them to the project before building? (Y/n)" and update asks for a new
+   versionName. With no TTY both hang forever (a parent build hung
+   ~25 min, an update hung ~5 min — both killed). The checksum file
+   alone does NOT stop the prompt: the update step had rewritten
+   `twa-manifest.json` (iconUrl back to `http://127.0.0.1:8124/...`),
+   so the checksum no longer matched. Fix used here: sync the manifest
+   + checksum by hand, let Gradle build the unsigned APK/AAB, then sign
+   manually (below) instead of through Bubblewrap.
+3. Gradle daemon holds the build's stdio pipes open after the build
+   finishes, so Bubblewrap never sees its child exit. The Gradle build
+   itself succeeded (unsigned APK + AAB at 08:40 UTC) while Bubblewrap
+   sat idle. Killing the idle daemon did not unstick it.
+4. `apksigner`/`zipalign` need `java` on PATH — set
+   `PATH="$HOME/workspace/jdk17/bin:$PATH"` before calling them.
+5. Manual signing (what actually produced the files above):
+   `zipalign -f -p 4` → `apksigner sign` (keystore, alias `cineforge`)
+   for the APK; `jarsigner -sigalg SHA256withRSA -digestalg SHA-256`
+   for the AAB. Password read from `keystore-password.txt` at runtime
+   only, never printed or stored elsewhere.
+
+**Still open after this rebuild (NOT done here):**
+- The LIVE site still serves the OLD `manifest.json`
+  (`scope`/`start_url` = `https://cineforge.onrender.com/`) because the
+  updated `static/manifest.json` is only local — it was never pushed to
+  GitHub (SSH blocked) and Railway has not redeployed. Upload
+  `static/manifest.json` to the repo and redeploy Railway, otherwise
+  the site's web manifest disagrees with the APK's scope and full-screen
+  TWA verification may not activate. Same for `twa-manifest.json` (not
+  in the GitHub repo — `twa/` was never uploaded).
+- `static/privacy.html` contact email is STILL a placeholder — do not
+  ship the Play listing with it.
+- Railway auto-deploy showed "Could not load branches" — a redeploy
+  may need to be triggered manually from the Railway dashboard.

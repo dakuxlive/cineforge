@@ -1,1 +1,0 @@
-"""Our Studio app package."""
