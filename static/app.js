@@ -156,7 +156,7 @@
       + (opts.extra || '')
       + '<div class="menu"><button class="icon-btn" data-act="menu" aria-label="Menu">⋮</button>'
       + '<div class="menu-list hidden" id="top-menu">'
-      + '<a href="/static/privacy.html?v=3" target="_blank" rel="noopener">Privacy</a>'
+      + '<a href="/static/privacy.html?v=4" target="_blank" rel="noopener">Privacy</a>'
       + (state.me && state.me.role === 'admin' ? '<button data-act="admin">Admin panel</button>' : '')
       + '<button data-act="credits">Mere credit</button>'
       + '<button data-act="logout" class="danger">Logout</button>'
@@ -177,7 +177,7 @@
       + '<div class="error" id="auth-error"></div>'
       + '<button class="btn block" type="submit" id="auth-submit">Login karein</button>'
       + '</form>'
-      + '<p class="auth-foot"><a href="/static/privacy.html?v=3" target="_blank" rel="noopener">Privacy policy</a></p>'
+      + '<p class="auth-foot"><a href="/static/privacy.html?v=4" target="_blank" rel="noopener">Privacy policy</a></p>'
       + '</div></div>';
     var mode = 'login';
     var form = document.getElementById('auth-form');
@@ -385,7 +385,7 @@
       return '<button class="opt-card' + (s.videoType === v ? ' active' : '') + '" data-act="set-type" data-v="' + v + '">' + label + '</button>';
     };
     var cost = state.cost != null ? state.cost : fallbackCost();
-    $modal.innerHTML = '<div class="overlay" data-act="close-modal"><div class="sheet" onclick="event.stopPropagation()">'
+    $modal.innerHTML = '<div class="overlay" data-act="close-modal-overlay"><div class="sheet">'
       + '<button class="close-x" data-act="close-modal">×</button><h2>Settings</h2><p class="sub">Video banane ki setting badlein.</p>'
       + '<div class="opt-group"><label>Mode</label><div class="opt-cards">'
       + '<button class="opt-card active">Video</button>'
@@ -413,7 +413,7 @@
   /* ----- ingredients dialog ----- */
   function openIngredients() {
     var ings = state.project.ingredients || [];
-    $modal.innerHTML = '<div class="overlay" data-act="close-modal"><div class="sheet" onclick="event.stopPropagation()">'
+    $modal.innerHTML = '<div class="overlay" data-act="close-modal-overlay"><div class="sheet">'
       + '<button class="close-x" data-act="close-modal">×</button><h2>Ingredients lagayein</h2>'
       + '<div class="search-row"><input id="ing-search" placeholder="Search karein…"></div>'
       + '<div class="filterbar" id="ing-filters">'
@@ -466,7 +466,7 @@
     closeModal();
     var menu = document.createElement('div');
     menu.className = 'menu-list';
-    menu.style.cssText = 'position:fixed;z-index:90;';
+    menu.style.cssText = 'position:fixed;z-index:90;top:auto;';
     menu.innerHTML = '<button data-act="upload-image">Tasveer upload karein</button>'
       + '<button data-act="upload-video">Video upload karein</button>'
       + '<button data-act="new-character">Naya character</button>';
@@ -516,7 +516,7 @@
   ];
   function openCharacterForm() {
     var refImage = null;
-    $modal.innerHTML = '<div class="overlay" data-act="close-modal"><div class="sheet" onclick="event.stopPropagation()">'
+    $modal.innerHTML = '<div class="overlay" data-act="close-modal-overlay"><div class="sheet">'
       + '<button class="close-x" data-act="close-modal">×</button><h2>Naya character banayein</h2>'
       + '<p class="sub">Reference tasveer aur description se character banayein — phir is ko @ se prompt mein use kar sakte hain.</p>'
       + '<div class="field"><label>Reference tasveer</label><div class="frame-slot" id="char-img-slot" style="min-height:120px"><span>Tasveer upload karein</span></div></div>'
@@ -868,6 +868,12 @@
     if (act === 'open-ingredients') { openIngredients(); return; }
     if (act === 'open-media') { openMediaMenu(el); return; }
     if (act === 'close-modal') { closeModal(); return; }
+    if (act === 'close-modal-overlay') {
+      // Only the backdrop itself closes; clicks inside the sheet bubble
+      // here with target != overlay and must reach their own buttons.
+      if (ev.target === el) closeModal();
+      return;
+    }
     if (act === 'set-type') { state.settings.videoType = el.dataset.v; savePrefs(); openSettings(); renderPromptBar(); refreshCost(); return; }
     if (act === 'set-aspect') { state.settings.aspect = el.dataset.v; savePrefs(); openSettings(); renderPromptBar(); return; }
     if (act === 'set-seconds') { state.settings.seconds = +el.dataset.v; savePrefs(); openSettings(); renderPromptBar(); refreshCost(); return; }
