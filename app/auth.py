@@ -41,9 +41,19 @@ def new_salt() -> str:
     return secrets.token_hex(16)
 
 
+def admin_usernames() -> set:
+    """Usernames (comma-separated ADMIN_USERNAMES env) that are always
+    admins. Lets Hassan register with his own chosen username/password
+    and still get unlimited credits, without sharing ADMIN_PASSWORD."""
+    raw = os.environ.get("ADMIN_USERNAMES") or ""
+    return {u.strip().lower() for u in raw.split(",") if u.strip()}
+
+
 def create_user(username: str, password: str, role: str = "user"):
     """Returns (user_dict, error). Error is a Roman Urdu string or None."""
     username = (username or "").strip().lower()
+    if username in admin_usernames():
+        role = "admin"
     if not username or len(username) < 3 or len(username) > 32:
         return None, "Username kam az kam 3 harf ka hona chahiye"
     if not all(c.isalnum() or c in "_-." for c in username):
@@ -103,6 +113,18 @@ def verify_password(username: str, password: str):
         return None
     if hmac.compare_digest(
             hash_password(password, user["salt"]), user["password_hash"]):
+        if user["username"] in admin_usernames() \
+                and user["role"] != "admin":
+            conn = db.connect()
+            try:
+                with db._lock:
+                    conn.execute(
+                        "UPDATE users SET role = 'admin' WHERE id = ?",
+                        (user["id"],))
+                    conn.commit()
+            finally:
+                conn.close()
+            user["role"] = "admin"
         return {k: v for k, v in user.items()
                 if k not in ("password_hash", "salt")}
     return None
