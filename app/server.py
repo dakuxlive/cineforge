@@ -448,7 +448,7 @@ def get_project(project_id: str, user: dict = Depends(get_current_user)):
     try:
         clips = conn.execute(
             "SELECT id, title, prompt, mode, aspect, seconds, cost,"
-            " favorite, created_at FROM clips"
+            " favorite, file_path, thumb_path, created_at FROM clips"
             " WHERE project_id = ? AND deleted = 0 ORDER BY created_at",
             (project_id,)).fetchall()
         ings = conn.execute(
@@ -463,13 +463,34 @@ def get_project(project_id: str, user: dict = Depends(get_current_user)):
             "SELECT id, title, status, duration, created_at FROM scenes"
             " WHERE project_id = ? ORDER BY created_at",
             (project_id,)).fetchall()
+        clip_list = []
+        for r in clips:
+            d = db.row_to_dict(r)
+            d["url"] = f"/media/clips/{Path(d['file_path']).name}"
+            d["thumb_url"] = (f"/media/thumbs/{Path(d['thumb_path']).name}"
+                              if d.get("thumb_path") else None)
+            del d["file_path"], d["thumb_path"]
+            clip_list.append(d)
+        ing_list = []
+        for r in ings:
+            d = db.row_to_dict(r)
+            d["url"] = (f"/media/uploads/{Path(d['image_path']).name}"
+                        if d.get("image_path") else None)
+            del d["image_path"]
+            ing_list.append(d)
+        upload_list = []
+        for r in uploads:
+            d = db.row_to_dict(r)
+            d["url"] = f"/media/uploads/{Path(d['file_path']).name}"
+            del d["file_path"]
+            upload_list.append(d)
         return {
             "project": db.row_to_dict(
                 conn.execute("SELECT * FROM projects WHERE id = ?",
                              (project_id,)).fetchone()),
-            "clips": [db.row_to_dict(r) for r in clips],
-            "ingredients": [db.row_to_dict(r) for r in ings],
-            "uploads": [db.row_to_dict(r) for r in uploads],
+            "clips": clip_list,
+            "ingredients": ing_list,
+            "uploads": upload_list,
             "scenes": [db.row_to_dict(r) for r in scenes],
         }
     finally:
@@ -582,7 +603,9 @@ async def create_ingredient(
     finally:
         conn.close()
     return {"id": ing_id, "name": name, "kind": kind,
-            "description": description, "image_path": image_path}
+            "description": description,
+            "url": (f"/media/uploads/{Path(image_path).name}"
+                    if image_path else None)}
 
 
 @app.get("/api/projects/{project_id}/ingredients")
@@ -595,7 +618,14 @@ def list_ingredients(project_id: str,
             "SELECT id, name, kind, description, image_path, created_at"
             " FROM ingredients WHERE project_id = ? ORDER BY created_at",
             (project_id,)).fetchall()
-        return {"ingredients": [db.row_to_dict(r) for r in rows]}
+        out = []
+        for r in rows:
+            d = db.row_to_dict(r)
+            d["url"] = (f"/media/uploads/{Path(d['image_path']).name}"
+                        if d.get("image_path") else None)
+            del d["image_path"]
+            out.append(d)
+        return {"ingredients": out}
     finally:
         conn.close()
 
@@ -1040,6 +1070,12 @@ def serve_media(kind: str, filename: str, request: Request):
             row = conn.execute(
                 "SELECT user_id FROM assets WHERE id = ?",
                 (stem,)).fetchone()
+            if not row:
+                # Ingredient reference images live in the uploads dir too.
+                row = conn.execute(
+                    "SELECT user_id FROM ingredients"
+                    " WHERE image_path LIKE ?",
+                    ("%/" + filename,)).fetchone()
         elif kind in ("clips", "thumbs"):
             row = conn.execute(
                 "SELECT user_id FROM clips WHERE id = ?",

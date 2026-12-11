@@ -156,7 +156,7 @@
       + (opts.extra || '')
       + '<div class="menu"><button class="icon-btn" data-act="menu" aria-label="Menu">⋮</button>'
       + '<div class="menu-list hidden" id="top-menu">'
-      + '<a href="/static/privacy.html?v=4" target="_blank" rel="noopener">Privacy</a>'
+      + '<a href="/static/privacy.html?v=5" target="_blank" rel="noopener">Privacy</a>'
       + (state.me && state.me.role === 'admin' ? '<button data-act="admin">Admin panel</button>' : '')
       + '<button data-act="credits">Mere credit</button>'
       + '<button data-act="logout" class="danger">Logout</button>'
@@ -177,7 +177,7 @@
       + '<div class="error" id="auth-error"></div>'
       + '<button class="btn block" type="submit" id="auth-submit">Login karein</button>'
       + '</form>'
-      + '<p class="auth-foot"><a href="/static/privacy.html?v=4" target="_blank" rel="noopener">Privacy policy</a></p>'
+      + '<p class="auth-foot"><a href="/static/privacy.html?v=5" target="_blank" rel="noopener">Privacy policy</a></p>'
       + '</div></div>';
     var mode = 'login';
     var form = document.getElementById('auth-form');
@@ -232,11 +232,15 @@
   }
 
   function loadProject(id) {
+    var same = !!(state.project && state.project.project
+      && state.project.project.id === id);
     api('/api/projects/' + id).then(function (data) {
       state.project = data;
-      state.selectedIngredients = [];
-      state.startImage = null; state.endImage = null;
-      state.jobs = {};
+      if (!same) {
+        state.selectedIngredients = [];
+        state.startImage = null; state.endImage = null;
+        state.jobs = {};
+      }
       render();
       refreshCost();
     }).catch(showError);
@@ -244,7 +248,7 @@
   }
   function projectAssets() {
     var p = state.project; if (!p) return [];
-    var list = (p.assets || []).slice();
+    var list = (p.clips || []).slice();
     if (state.filter === 'videos') list = list.filter(function (a) { return (a.kind || 'video') === 'video'; });
     if (state.sort === 'az') list.sort(function (a, b) { return (a.title || '').localeCompare(b.title || ''); });
     else if (state.sort === 'duration') list.sort(function (a, b) { return (b.seconds || 0) - (a.seconds || 0); });
@@ -290,10 +294,17 @@
       + '<option value="az"' + (state.sort === 'az' ? ' selected' : '') + '>A–Z</option>'
       + '<option value="duration"' + (state.sort === 'duration' ? ' selected' : '') + '>Duration</option></select></div>'
       + (ings ? '<h2>Ingredients</h2><div class="strip">' + ings + '</div>' : '')
+      + ((p.uploads && p.uploads.length)
+        ? '<h2>Meri tasveerein</h2><p class="sub">Tasveer par click karein — woh video ka start frame ban jayegi.</p><div class="strip">'
+          + p.uploads.map(function (u) {
+            return '<button class="ing-chip" data-act="use-upload" data-id="' + u.id + '" title="Start frame lagayein">'
+              + '<img src="' + esc(u.url) + '" alt=""><span>Tasveer</span></button>';
+          }).join('') + '</div>'
+        : '')
       + jobCards
-      + (assets.length === 0 && !jobCards
+      + (assets.length === 0 && !jobCards && !(p.uploads && p.uploads.length)
         ? '<div class="empty">Project khaali hai — neeche prompt likhein aur video banayein</div>'
-        : '<div class="grid">' + tiles + '</div>')
+        : (assets.length ? '<div class="grid">' + tiles + '</div>' : ''))
       + '</div></main>'
       + promptBarHtml()
       + toastHtml();
@@ -303,7 +314,7 @@
   }
 
   function kindLabel(k) {
-    return { character: 'Character', object: 'Object', scene: 'Scene', style: 'Style' }[k] || k || '';
+    return { character: 'Character', object: 'Object', scene: 'Scene', style: 'Style', upload: 'Tasveer' }[k] || k || '';
   }
 
   /* ----- prompt bar ----- */
@@ -413,6 +424,11 @@
   /* ----- ingredients dialog ----- */
   function openIngredients() {
     var ings = state.project.ingredients || [];
+    var uploadItems = (state.project.uploads || []).map(function (u) {
+      return { id: u.id, name: 'Tasveer', kind: 'upload', url: u.url,
+               isUpload: true };
+    });
+    var all = ings.concat(uploadItems);
     $modal.innerHTML = '<div class="overlay" data-act="close-modal-overlay"><div class="sheet">'
       + '<button class="close-x" data-act="close-modal">×</button><h2>Ingredients lagayein</h2>'
       + '<div class="search-row"><input id="ing-search" placeholder="Search karein…"></div>'
@@ -428,12 +444,13 @@
     var selected = null; var filter = 'all';
     var renderList = function () {
       var q = (document.getElementById('ing-search').value || '').toLowerCase();
-      var list = ings.filter(function (g) {
+      var list = all.filter(function (g) {
         if (filter !== 'all' && (g.kind || 'upload') !== filter) return false;
         return !q || g.name.toLowerCase().indexOf(q) !== -1;
       });
       document.getElementById('ing-list').innerHTML = list.length ? list.map(function (g) {
-        return '<div class="dialog-item' + (selected === g.id ? ' selected' : '') + '" data-act="ing-pick" data-id="' + g.id + '">'
+        return '<div class="dialog-item' + (selected === g.id ? ' selected' : '') + '" data-act="ing-pick" data-id="' + g.id + '"'
+          + (g.isUpload ? ' data-upload="1"' : '') + '>'
           + (g.url ? '<img src="' + esc(g.url) + '" alt="">' : '')
           + '<div><div class="nm">' + esc(g.name) + '</div><div class="kd">' + esc(kindLabel(g.kind)) + (g.description ? ' — ' + esc(g.description) : '') + '</div></div></div>';
       }).join('') : '<p class="sub">Koi ingredient nahi mila. Pehle media upload karein ya character banayein.</p>';
@@ -450,6 +467,19 @@
     document.getElementById('ing-list').addEventListener('click', function (ev) {
       var item = ev.target.closest('[data-act="ing-pick"]');
       if (!item) return;
+      if (item.dataset.upload) {
+        var up = uploadItems.find(function (x) {
+          return String(x.id) === String(item.dataset.id);
+        });
+        if (up) {
+          state.startImage = { id: up.id, url: up.url };
+          state.settings.videoType = 'frames'; savePrefs();
+          closeModal();
+          state.toast = 'Tasveer start frame par lag gayi hai — ab prompt likh kar Banayein dabayein.';
+          render();
+        }
+        return;
+      }
       selected = item.dataset.id; renderList();
     });
     document.getElementById('ing-add').addEventListener('click', function () {
@@ -498,6 +528,9 @@
             state.toast = 'Video upload ho gayi hai. Video-to-video jald aa raha hai — abhi is se video nahi ban sakti.';
           } else {
             state.toast = 'Tasveer upload ho gayi hai.';
+            if (state.settings.videoType === 'frames' && !state.startImage) {
+              state.startImage = { id: asset.asset_id, url: asset.url };
+            }
           }
           loadProject(state.project.project.id);
         }).catch(showError);
@@ -739,8 +772,22 @@
   /* ----- render dispatcher ----- */
   function toastHtml() {
     if (!state.toast) return '';
-    var t = state.toast; state.toast = null;
-    return '<div style="position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:100;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 18px;max-width:90vw;box-shadow:0 12px 32px rgba(0,0,0,.6)">' + esc(t) + '</div>';
+    // Non-consuming: a toast survives re-renders (loadProject renders
+    // twice) and auto-clears after ~4.5s. Previously the first render
+    // ate it, so upload confirmations flashed invisibly.
+    var now = Date.now();
+    if (state._toastMsg !== state.toast) {
+      state._toastMsg = state.toast;
+      state._toastUntil = now + 4500;
+      setTimeout(function () {
+        if (state._toastMsg === state.toast
+            && Date.now() >= state._toastUntil) {
+          state.toast = null; state._toastMsg = null; render();
+        }
+      }, 4600);
+    }
+    if (now > state._toastUntil) return '';
+    return '<div style="position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:100;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 18px;max-width:90vw;box-shadow:0 12px 32px rgba(0,0,0,.6)">' + esc(state.toast) + '</div>';
   }
   function render() {
     if (!state.me) { renderAuth(); return; }
@@ -909,6 +956,17 @@
       var tmp = state.startImage; state.startImage = state.endImage; state.endImage = tmp; render(); return;
     }
     if (act === 'upload-media-ing') { closeModal(); pickUpload('image'); return; }
+    if (act === 'use-upload') {
+      var up = ((state.project && state.project.uploads) || [])
+        .find(function (u) { return String(u.id) === String(id); });
+      if (up) {
+        state.startImage = { id: up.id, url: up.url };
+        state.settings.videoType = 'frames'; savePrefs();
+        state.toast = 'Tasveer start frame par lag gayi hai — ab prompt likh kar Banayein dabayein.';
+        render();
+      }
+      return;
+    }
     if (act === 'ing-add') { return; } // handled by its own listener
     if (act === 'scenebuilder') { go('scenebuilder'); return; }
     if (act === 'scene-toggle') {
