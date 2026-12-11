@@ -491,7 +491,7 @@
     input.onchange = function () {
       if (!input.files.length) return;
       var fd = new FormData();
-      fd.append('file', input.files[0]);
+      fd.append('image', input.files[0]);
       api('/api/projects/' + state.project.project.id + '/uploads', { method: 'POST', body: fd })
         .then(function (asset) {
           if (kind === 'video') {
@@ -533,7 +533,7 @@
       input.type = 'file'; input.accept = 'image/*';
       input.onchange = function () {
         if (!input.files.length) return;
-        var fd = new FormData(); fd.append('file', input.files[0]);
+        var fd = new FormData(); fd.append('image', input.files[0]);
         api('/api/projects/' + state.project.project.id + '/uploads', { method: 'POST', body: fd })
           .then(function (asset) {
             refImage = asset;
@@ -890,7 +890,7 @@
       input.type = 'file'; input.accept = 'image/*';
       input.onchange = function () {
         if (!input.files.length) return;
-        var fd = new FormData(); fd.append('file', input.files[0]);
+        var fd = new FormData(); fd.append('image', input.files[0]);
         api('/api/projects/' + state.project.project.id + '/uploads', { method: 'POST', body: fd })
           .then(function (asset) {
             if (which === 'start') state.startImage = asset; else state.endImage = asset;
