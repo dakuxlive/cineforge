@@ -156,7 +156,7 @@
       + (opts.extra || '')
       + '<div class="menu"><button class="icon-btn" data-act="menu" aria-label="Menu">⋮</button>'
       + '<div class="menu-list hidden" id="top-menu">'
-      + '<a href="/static/privacy.html?v=5" target="_blank" rel="noopener">Privacy</a>'
+      + '<a href="/static/privacy.html?v=6" target="_blank" rel="noopener">Privacy</a>'
       + (state.me && state.me.role === 'admin' ? '<button data-act="admin">Admin panel</button>' : '')
       + '<button data-act="credits">Mere credit</button>'
       + '<button data-act="logout" class="danger">Logout</button>'
@@ -177,7 +177,7 @@
       + '<div class="error" id="auth-error"></div>'
       + '<button class="btn block" type="submit" id="auth-submit">Login karein</button>'
       + '</form>'
-      + '<p class="auth-foot"><a href="/static/privacy.html?v=5" target="_blank" rel="noopener">Privacy policy</a></p>'
+      + '<p class="auth-foot"><a href="/static/privacy.html?v=6" target="_blank" rel="noopener">Privacy policy</a></p>'
       + '</div></div>';
     var mode = 'login';
     var form = document.getElementById('auth-form');
@@ -339,6 +339,7 @@
       + '<div class="prompt-row"><textarea id="prompt-input" rows="2" placeholder="Prompt likhein, ingredients ke liye @ likhein"></textarea>'
       + '<div class="gen-col"><button class="btn" id="gen-btn" data-act="generate" ' + (out ? 'disabled' : '') + '>Banayein</button>'
       + '<span class="cost-label' + (out ? ' out' : '') + '">' + (out ? 'Credit khatam ho gaye hain' : cost + ' credit') + '</span></div></div>'
+      + '<div class="prompt-hint">Prompt English mein likhein — misaal: a man walking in a park, smiling</div>'
       + '<div class="mention-list hidden" id="mention-list"></div>'
       + '<div class="prompt-tools">'
       + '<button class="tool-btn" data-act="open-ingredients">＋ Ingredients</button>'
@@ -472,10 +473,8 @@
           return String(x.id) === String(item.dataset.id);
         });
         if (up) {
-          state.startImage = { id: up.id, url: up.url };
-          state.settings.videoType = 'frames'; savePrefs();
+          setStartFrame({ id: up.id, url: up.url });
           closeModal();
-          state.toast = 'Tasveer start frame par lag gayi hai — ab prompt likh kar Banayein dabayein.';
           render();
         }
         return;
@@ -492,6 +491,17 @@
   }
 
   /* ----- media menu ----- */
+  function setStartFrame(img, toastMsg) {
+    // A chosen/uploaded picture must ALWAYS become the start frame and
+    // switch mode to Frames. Before this, Media upload in the default
+    // Ingredients mode never sent the picture to the model at all, so
+    // the clip ignored the user's image (Hassan's Dec 11 clip).
+    state.startImage = img;
+    state.settings.videoType = 'frames';
+    savePrefs();
+    state.toast = toastMsg
+      || 'Tasveer start frame par lag gayi hai — ab prompt likh kar Banayein dabayein.';
+  }
   function openMediaMenu(anchor) {
     closeModal();
     var menu = document.createElement('div');
@@ -527,10 +537,8 @@
           if (kind === 'video') {
             state.toast = 'Video upload ho gayi hai. Video-to-video jald aa raha hai — abhi is se video nahi ban sakti.';
           } else {
-            state.toast = 'Tasveer upload ho gayi hai.';
-            if (state.settings.videoType === 'frames' && !state.startImage) {
-              state.startImage = { id: asset.asset_id, url: asset.url };
-            }
+            setStartFrame({ id: asset.asset_id, url: asset.url },
+              'Tasveer upload ho gayi hai aur start frame par lag gayi hai — ab prompt likh kar Banayein dabayein.');
           }
           loadProject(state.project.project.id);
         }).catch(showError);
@@ -808,16 +816,17 @@
     if (!prompt) { state.toast = 'Pehle prompt likhein.'; render(); return; }
     var body = {
       prompt: prompt,
-      mode: modeForCost(),
+      // A set start frame means Frames generation, whatever mode the
+      // settings last had — the picture must reach the model.
+      mode: state.startImage ? 'frames' : modeForCost(),
       aspect: state.settings.aspect,
       seconds: state.settings.seconds,
       outputs: state.settings.outputs,
       ingredient_ids: state.selectedIngredients.map(function (g) { return g.id; })
     };
-    if (state.settings.videoType === 'frames') {
-      if (state.startImage) body.start_image_id = state.startImage.id || state.startImage.asset_id;
-      if (state.endImage) body.end_image_id = state.endImage.id || state.endImage.asset_id;
-    }
+    // Safety: always send frame images when set, regardless of mode.
+    if (state.startImage) body.start_image_id = state.startImage.id || state.startImage.asset_id;
+    if (state.endImage) body.end_image_id = state.endImage.id || state.endImage.asset_id;
     var pid = state.project.project.id;
     api('/api/projects/' + pid + '/generate', { method: 'POST', body: body })
       .then(function (res) {
@@ -946,7 +955,13 @@
         var fd = new FormData(); fd.append('image', input.files[0]);
         api('/api/projects/' + state.project.project.id + '/uploads', { method: 'POST', body: fd })
           .then(function (asset) {
-            if (which === 'start') state.startImage = asset; else state.endImage = asset;
+            if (which === 'start') {
+              setStartFrame({ id: asset.asset_id, url: asset.url });
+            } else {
+              state.endImage = { id: asset.asset_id, url: asset.url };
+              state.settings.videoType = 'frames'; savePrefs();
+              state.toast = 'Tasveer end frame par lag gayi hai.';
+            }
             render();
           }).catch(showError);
       };
@@ -960,9 +975,7 @@
       var up = ((state.project && state.project.uploads) || [])
         .find(function (u) { return String(u.id) === String(id); });
       if (up) {
-        state.startImage = { id: up.id, url: up.url };
-        state.settings.videoType = 'frames'; savePrefs();
-        state.toast = 'Tasveer start frame par lag gayi hai — ab prompt likh kar Banayein dabayein.';
+        setStartFrame({ id: up.id, url: up.url });
         render();
       }
       return;

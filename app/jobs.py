@@ -215,9 +215,13 @@ def _run_job(job_id: str):
     outputs = job["outputs"]
     cost_per_output = job["cost"] // max(1, outputs)
 
-    # Frames mode: start image (and end image context) for the engine.
+    # Start image conditioning: whenever the job carries a start image,
+    # use it for beat 1 — whatever mode says. Gating this on
+    # mode == "frames" silently dropped the user's picture on the
+    # normal Media-upload path (default mode is ingredients), so the
+    # clip ignored their image (Hassan's Dec 11 clip).
     start_image = None
-    if job["mode"] == "frames" and job.get("start_image_id"):
+    if job.get("start_image_id"):
         conn = db.connect()
         try:
             row = conn.execute(
@@ -227,6 +231,9 @@ def _run_job(job_id: str):
                 start_image = row["file_path"]
         finally:
             conn.close()
+    print(f"[jobs] {job_id}: mode={job['mode']} "
+          f"start_image_id={job.get('start_image_id')} "
+          f"conditioning_image={start_image}", flush=True)
 
     clip_ids = []
     user = None
