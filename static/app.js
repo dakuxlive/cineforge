@@ -156,7 +156,7 @@
       + (opts.extra || '')
       + '<div class="menu"><button class="icon-btn" data-act="menu" aria-label="Menu">⋮</button>'
       + '<div class="menu-list hidden" id="top-menu">'
-      + '<a href="privacy.html" target="_blank" rel="noopener">Privacy</a>'
+      + '<a href="/static/privacy.html" target="_blank" rel="noopener">Privacy</a>'
       + (state.me && state.me.role === 'admin' ? '<button data-act="admin">Admin panel</button>' : '')
       + '<button data-act="credits">Mere credit</button>'
       + '<button data-act="logout" class="danger">Logout</button>'
@@ -177,7 +177,7 @@
       + '<div class="error" id="auth-error"></div>'
       + '<button class="btn block" type="submit" id="auth-submit">Login karein</button>'
       + '</form>'
-      + '<p class="auth-foot"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>'
+      + '<p class="auth-foot"><a href="/static/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>'
       + '</div></div>';
     var mode = 'login';
     var form = document.getElementById('auth-form');
