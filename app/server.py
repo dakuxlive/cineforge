@@ -50,6 +50,22 @@ MAX_UPLOAD_MB = 10
 app = FastAPI(title="ReelForge", version="3.0.0")
 
 
+@app.middleware("http")
+async def no_cache_frontend(request, call_next):
+    """Force browsers to revalidate the SPA shell + static assets.
+
+    Without this, browsers heuristically cache /static/app.js across
+    deploys: after the v2->v3 rebuild, Hassan's phone (and our cloud
+    browser) kept running the OLD CineForge JS against the new page
+    and saw a blank/broken site even though the server was correct.
+    no-cache still allows ETag 304s, so this is cheap."""
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # ------------------------------------------------------------------ helpers
 def err(code: str, message: str, status: int = 400):
     return JSONResponse(status_code=status,
